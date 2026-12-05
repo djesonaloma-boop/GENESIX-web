@@ -94,7 +94,6 @@ footer strong { color:var(--accent2); }
 <footer><div>© 2026 GENESIX · Tous droits réservés</div><div>Créé par <strong>Jason Aloma 🇨🇩</strong></div><div>Kinshasa · RDC</div></footer>
 
 <script>
-// THEME - reste en script normal
 (function(){
   const root=document.documentElement, button=document.getElementById("themeBtn"), icon=document.getElementById("themeIcon"), label=document.getElementById("themeLabel");
   const themes=[{id:"dark",icon:"🌙",label:"Mode bleu nuit"},{id:"white",icon:"☀️",label:"Mode blanc"},{id:"black",icon:"⚫",label:"Mode noir"}];
@@ -107,33 +106,56 @@ footer strong { color:var(--accent2); }
 </script>
 
 <script type="module">
-// ✅ NOUVEAU : on utilise api/auth.js
 import { getLocalUser, isLoggedIn, onUserChanged } from "./api/auth.js";
 
-const continueBtn=document.getElementById("continueBtn");
-const continueText=document.getElementById("continueText");
-const statusEl=document.getElementById("genesix-status");
+const continueBtn = document.getElementById("continueBtn");
+const continueText = document.getElementById("continueText");
+const statusEl = document.getElementById("genesix-status");
+
+let firebaseUser = null;
+let firebaseChecked = false;
 
 function updateUI(){
   const local = getLocalUser();
-  if(isLoggedIn() && local?.name){
-    statusEl.textContent="👋 Bon retour "+local.name+" - Clique Continuer pour aller à tes discussions";
-    continueText.textContent="Aller à mes discussions";
+  const logged = (isLoggedIn() && local?.name) || firebaseUser;
+  if(logged){
+    const name = local?.name || firebaseUser?.displayName || (firebaseUser?.email ? firebaseUser.email.split("@")[0] : "");
+    statusEl.textContent = "👋 Bon retour " + name + " - Clique Continuer pour aller à tes discussions";
+    continueText.textContent = "Aller à mes discussions";
   } else {
-    statusEl.textContent="👉 Clique Continuer pour te connecter ou créer un compte";
-    continueText.textContent="Continuer";
+    statusEl.textContent = "👉 Clique Continuer pour te connecter ou créer un compte";
+    continueText.textContent = "Continuer";
   }
 }
-updateUI();
-onUserChanged(()=> updateUI());
 
-continueBtn.addEventListener("click", function(){
-  continueText.textContent="Chargement...";
-  if(isLoggedIn()){
-    window.location.href="discussions.html";
-  } else {
-    window.location.href="login.html";
+updateUI();
+onUserChanged((user)=>{
+  firebaseUser = user;
+  firebaseChecked = true;
+  updateUI();
+});
+
+continueBtn.addEventListener("click", ()=>{
+  continueText.textContent = "Chargement...";
+  const local = getLocalUser();
+
+  // ✅ CONNECTÉ (local OU Firebase) -> DISCUSSIONS
+  if((local && local.id) || firebaseUser){
+    window.location.href = "discussions.html";
+    return;
   }
+
+  // Si Firebase pas encore vérifié, on attend un peu
+  if(!firebaseChecked){
+    setTimeout(()=>{
+      if(firebaseUser) window.location.href = "discussions.html";
+      else window.location.href = "login.html";
+    }, 600);
+    return;
+  }
+
+  // ❌ PAS CONNECTÉ -> LOGIN
+  window.location.href = "login.html";
 });
 </script>
 </body>
