@@ -115,29 +115,17 @@ const password=document.getElementById("password");const bar=document.getElement
 password.addEventListener("input",()=>{const length=password.value.length;let score=0;if(length>=8)score=1;if(length>=10)score=2;if(length>=12)score=3;if(length>=16)score=4;const levels=[{width:"0%",text:"Sécurité du mot de passe"},{width:"25%",text:"À renforcer"},{width:"50%",text:"Acceptable"},{width:"75%",text:"Bon"},{width:"100%",text:"Très bonne longueur"}];bar.style.width=levels[score].width;bar.style.background=["transparent","#ff5364","#ffa63d","#b5d84b","#12d6b4"][score];strengthText.textContent=levels[score].text;});
 </script>
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, createUserWithEmailAndPassword, updateProfile } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-const firebaseConfig = {
-  apiKey: "AIzaSyC27jn9ieCDcncnhC0FTrhVpgcppGeVDPY",
-  authDomain: "genesix-81b12.firebaseapp.com",
-  projectId: "genesix-81b12",
-  storageBucket: "genesix-81b12.firebasestorage.app",
-  messagingSenderId: "510952368030",
-  appId: "1:510952368030:web:f4eafb07b6504008a4588f",
-  measurementId: "G-9WG19JG7RC"
-};
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
+// ✅ NOUVEAU : on utilise api/auth.js - PLUS de config Firebase ici
+import { register, friendlyError } from "./api/auth.js";
+
 const form = document.getElementById("registerForm");
 const message = document.getElementById("message");
 const submitBtn = document.getElementById("submitBtn");
 const passwordInput = document.getElementById("password");
+
 function showMessage(text, type){ message.textContent = text; message.className = "message " + type; message.scrollIntoView({ behavior:"smooth", block:"center" }); }
-function friendlyError(err){ const code = err.code || ""; if(code.includes("email-already-in-use")) return "Cet email est déjà utilisé. Connecte-toi ou utilise un autre email."; if(code.includes("invalid-email")) return "Email invalide."; if(code.includes("weak-password")) return "Mot de passe trop faible. Mets au moins 8 caractères."; if(code.includes("network")) return "Pas de connexion internet. Vérifie ta connexion."; return "Erreur : " + err.message; }
 function getAge(dateString){ const birth = new Date(dateString + "T00:00:00"); const now = new Date(); let age = now.getFullYear() - birth.getFullYear(); const month = now.getMonth() - birth.getMonth(); if(month < 0 || (month === 0 && now.getDate() < birth.getDate())) age--; return age; }
-function makeUsername(firstName, lastName){ const clean = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,""); let base = clean(firstName) + "_" + clean(lastName); if(!base || base === "_") base = "user"; const rand = Math.floor(100 + Math.random() * 900); return base + rand; }
+
 form.addEventListener("submit", async (e) => {
   e.preventDefault(); message.className = "message";
   const firstName = document.getElementById("firstName").value.trim();
@@ -152,6 +140,7 @@ form.addEventListener("submit", async (e) => {
   const pass = passwordInput.value;
   const confirm = document.getElementById("confirmPassword").value;
   const terms = document.getElementById("terms").checked;
+
   if(!firstName || !lastName || !birthDate || !gender || !country || !city || !email || !phoneRaw || !pass || !confirm){ showMessage("Veuillez compléter toutes les informations obligatoires.", "error"); return; }
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ showMessage("Adresse e-mail invalide.", "error"); return; }
   if(!/^[0-9]{6,15}$/.test(phoneRaw)){ showMessage("Veuillez saisir un numéro de téléphone valide.", "error"); return; }
@@ -160,24 +149,12 @@ form.addEventListener("submit", async (e) => {
   if(pass.length < 8){ showMessage("Votre mot de passe doit contenir au moins 8 caractères.", "error"); return; }
   if(pass !== confirm){ showMessage("Les deux mots de passe ne correspondent pas.", "error"); return; }
   if(!terms){ showMessage("Veuillez accepter les conditions d'utilisation.", "error"); return; }
-  const fullName = firstName + " " + lastName;
-  const username = makeUsername(firstName, lastName);
-  const phone = countryCode + phoneRaw;
+
   submitBtn.disabled = true; submitBtn.textContent = "Création du compte...";
   try{
-    const cred = await createUserWithEmailAndPassword(auth, email, pass);
-    const uid = cred.user.uid;
-    try{ await updateProfile(cred.user, { displayName: fullName }); }catch(e){}
-    await setDoc(doc(db, "users", uid), {
-      firstName, lastName, name: fullName, username, usernameDisplay: fullName,
-      email, phone, countryCode, birthDate, age: getAge(birthDate), gender, country, city,
-      photoURL: "", bio: "Salut ! Je suis sur GENESIX 💬",
-      points: 100, online: true, lastSeen: serverTimestamp(), lastLogin: serverTimestamp(), createdAt: serverTimestamp(),
-      creator: "Jason Aloma"
-    });
-    localStorage.setItem("GENESIX_USER_V1", JSON.stringify({ id: uid, name: fullName, email, phone, city, country, username }));
+    // ✅ Tout passe par api/auth.js
+    await register({ firstName, lastName, email, password: pass, phone: phoneRaw, country, city, gender, birthDate, countryCode });
     showMessage("✅ Compte créé ! Bienvenue " + firstName + " 🎉 Redirection...", "success");
-    // ✅ CORRIGÉ : discussions.html et PAS app.html
     setTimeout(() => { location.href = "discussions.html"; }, 1000);
   }catch(err){ showMessage(friendlyError(err), "error"); submitBtn.disabled = false; submitBtn.textContent = "Créer mon compte ➜"; }
 });
