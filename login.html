@@ -7,9 +7,7 @@
 <meta name="description" content="Connectez-vous à GENESIX">
 <title>GENESIX — Connexion</title>
 <style>
-:root{
---bg:#050a1a;--panel:rgba(14,20,42,.76);--line:rgba(140,160,255,.17);--text:#eef1fb;--muted:#8a95b3;--accent:#7c5cff;--accent2:#12d6b4;--shadow:rgba(0,0,0,.45);color-scheme:dark;
-}
+:root{--bg:#050a1a;--panel:rgba(14,20,42,.76);--line:rgba(140,160,255,.17);--text:#eef1fb;--muted:#8a95b3;--accent:#7c5cff;--accent2:#12d6b4;--shadow:rgba(0,0,0,.45);color-scheme:dark;}
 :root[data-theme="white"]{--bg:#f2f5ff;--panel:rgba(255,255,255,.82);--line:rgba(60,80,130,.15);--text:#11182c;--muted:#66718b;--accent:#6848ed;--accent2:#00a98e;--shadow:rgba(40,50,90,.13);color-scheme:light;}
 :root[data-theme="black"]{--bg:#000;--panel:rgba(20,20,25,.88);--line:rgba(255,255,255,.12);--text:#f5f5f5;--muted:#999;--accent:#805cff;--accent2:#00d9b5;--shadow:rgba(0,0,0,.8);color-scheme:dark;}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -62,10 +60,7 @@ footer strong{color:var(--accent2)}
 <body>
 <div class="background"><i></i><i></i><i></i></div>
 <div class="grid-bg"></div>
-<header>
-<div class="logo"><div class="logo-icon">G</div>GENES<span>IX</span></div>
-<button class="theme-btn" id="themeBtn">🌙 Thème</button>
-</header>
+<header><div class="logo"><div class="logo-icon">G</div>GENES<span>IX</span></div><button class="theme-btn" id="themeBtn">🌙 Thème</button></header>
 <main>
 <section class="login-card">
 <div class="login-icon">💬</div>
@@ -84,7 +79,6 @@ footer strong{color:var(--accent2)}
 </section>
 </main>
 <footer>© 2026 <strong>GENESIX</strong> • Créé par Jason Aloma 🇨🇩</footer>
-
 <script>
 (function(){
 const root=document.documentElement;const btn=document.getElementById("themeBtn");const themes=["dark","white","black"];let current="dark";
@@ -95,13 +89,10 @@ btn.addEventListener("click",()=>{current=themes[(themes.indexOf(current)+1)%the
 const password=document.getElementById("password");
 document.getElementById("togglePassword").addEventListener("click",()=>{password.type=password.type==="password"?"text":"password";});
 </script>
-
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, setPersistence, browserLocalPersistence, browserSessionPersistence, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-
-// ✅ CORRIGÉ : TA VRAIE CONFIG GENESIX - genesix-81b12 (pas starlink)
 const firebaseConfig = {
   apiKey: "AIzaSyC27jn9ieCDcncnhC0FTrhVpgcppGeVDPY",
   authDomain: "genesix-81b12.firebaseapp.com",
@@ -111,17 +102,14 @@ const firebaseConfig = {
   appId: "1:510952368030:web:f4eafb07b6504008a4588f",
   measurementId: "G-9WG19JG7RC"
 };
-
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
-
 const form = document.getElementById("loginForm");
 const message = document.getElementById("message");
 const submitBtn = document.getElementById("submitBtn");
 const emailInput = document.getElementById("email");
 const passInput = document.getElementById("password");
-
 function showMsg(type, text){ message.className = "message " + type; message.textContent = text; }
 function friendlyError(err){
   const code = err.code || "";
@@ -132,13 +120,11 @@ function friendlyError(err){
   if(code.includes("network")) return "Pas de connexion internet. Vérifie ta connexion.";
   return "Erreur : " + err.message;
 }
-
 onAuthStateChanged(auth, (user) => {
   if(user && !sessionStorage.getItem("genesix_just_logged_out")){
     if(user.email && !emailInput.value) emailInput.value = user.email;
   }
 });
-
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   message.className = "message"; message.textContent = "";
@@ -154,15 +140,13 @@ form.addEventListener("submit", async (e) => {
     try{
       const userRef = doc(db, "users", uid);
       const snap = await getDoc(userRef);
-      if(snap.exists()){
-        await updateDoc(userRef, { online: true, lastSeen: serverTimestamp(), lastLogin: serverTimestamp() });
-      }
-      // ✅ Sauve aussi en local pour GENESIX
+      if(snap.exists()){ await updateDoc(userRef, { online: true, lastSeen: serverTimestamp(), lastLogin: serverTimestamp() }); }
       localStorage.setItem("GENESIX_USER_V1", JSON.stringify({ id: uid, name: snap.exists() ? snap.data().name : email.split("@")[0], email: email, phone: snap.exists() ? snap.data().phone || "" : "" }));
     }catch(err){ console.log("Firestore update:", err); }
     showMsg("success", "✅ Bienvenue sur GENESIX ! Redirection...");
     sessionStorage.removeItem("genesix_just_logged_out");
-    setTimeout(() => { location.href = "app.html"; }, 800);
+    // ✅ CORRIGÉ : discussions.html et pas app.html
+    setTimeout(() => { location.href = "discussions.html"; }, 800);
   }catch(err){
     showMsg("error", friendlyError(err));
     submitBtn.disabled = false; submitBtn.textContent = "Se connecter ➜";
