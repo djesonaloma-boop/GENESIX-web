@@ -112,26 +112,16 @@ document.getElementById('themeOverlay').addEventListener('click',e=>{ if(e.targe
 </script>
 
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, query, where, orderBy, onSnapshot, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-// ✅ CORRIGÉ : genesix-81b12
-const firebaseConfig = {
-  apiKey: "AIzaSyC27jn9ieCDcncnhC0FTrhVpgcppGeVDPY",
-  authDomain: "genesix-81b12.firebaseapp.com",
-  projectId: "genesix-81b12",
-  storageBucket: "genesix-81b12.firebasestorage.app",
-  messagingSenderId: "510952368030",
-  appId: "1:510952368030:web:f4eafb07b6504008a4588f",
-  measurementId: "G-9WG19JG7RC"
-};
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getFirestore(app);
+// ✅ NOUVEAU : on utilise api/auth.js - PLUS de config Firebase ici
+import { db, getLocalUser, onUserChanged, getAllUsers } from "./api/auth.js";
+import { collection, query, where, orderBy, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
 const chatList=document.getElementById("chatList"), loading=document.getElementById("loading"), empty=document.getElementById("empty"), emptyTitle=document.getElementById("emptyTitle"), emptyDescription=document.getElementById("emptyDescription"), chatCount=document.getElementById("chatCount"), searchInput=document.getElementById("searchInput");
 let allChats=[], filter="all", usersMap={};
+
 function safe(v){ return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function timeFormat(v){ if(!v) return ""; let d=v.toDate?v.toDate():new Date(v); if(isNaN(d.getTime())) return ""; const now=new Date(); if(d.toDateString()===now.toDateString()) return d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}); return d.toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"}); }
+
 function render(){
   const q=searchInput.value.trim().toLowerCase();
   let chats=allChats.filter(c=>{ const ms=c.name.toLowerCase().includes(q)||c.lastMessage.toLowerCase().includes(q); const mf=filter==="all"||(filter==="unread"&&c.unread>0)||(filter==="groups"&&c.type==="group")||(filter==="pinned"&&c.pinned); return ms&&mf; });
@@ -148,8 +138,9 @@ function render(){
     chatList.appendChild(item);
   });
 }
+
 function showDemoChats(){
-  const lu=JSON.parse(localStorage.getItem("GENESIX_USER_V1")||"null");
+  const lu=getLocalUser();
   if(lu?.name) document.getElementById("welcomeText").textContent="Bonjour "+lu.name+" 👋 Vos conversations, toujours à portée de main.";
   allChats=[
     { id:"GENESIX Officiel", name:"GENESIX Officiel ✅", photo:"", type:"person", lastMessage:"Bienvenue sur GENESIX, créé par Jason Aloma 🇨🇩", lastMessageAt:new Date(), unread:1, pinned:true },
@@ -158,9 +149,14 @@ function showDemoChats(){
   ];
   if(loading) loading.style.display="none"; render();
 }
+
 async function loadDiscussions(uid){
   if(loading) loading.style.display="block"; empty.style.display="none";
-  try{ const su=await getDocs(collection(db,"users")); su.forEach(d=>{ usersMap[d.id]=d.data(); }); const me=usersMap[uid]; if(me) document.getElementById("welcomeText").textContent="Bonjour "+(me.firstName||me.name||"")+" 👋 Vos conversations, toujours à portée de main."; }catch(e){ console.log(e); }
+  try{
+    usersMap = await getAllUsers();
+    const me=usersMap[uid];
+    if(me) document.getElementById("welcomeText").textContent="Bonjour "+(me.firstName||me.name||"")+" 👋 Vos conversations, toujours à portée de main.";
+  }catch(e){ console.log(e); }
   const q=query(collection(db,"chats"), where("members","array-contains",uid), orderBy("lastMessageTime","desc"));
   onSnapshot(q,(snap)=>{
     if(loading) loading.style.display="none";
@@ -170,10 +166,21 @@ async function loadDiscussions(uid){
   },()=>{ showDemoChats(); });
   setTimeout(()=>{ if(allChats.length===0) showDemoChats(); },4000);
 }
-onAuthStateChanged(auth,user=>{
-  if(!user){ if(localStorage.getItem("GENESIX_USER_V1")){ showDemoChats(); return; } location.replace("login.html"); return; }
-  loadDiscussions(user.uid);
-});
+
+const local = getLocalUser();
+if(local){
+  showDemoChats();
+  onUserChanged((user)=>{
+    if(user) loadDiscussions(user.uid);
+    else if(local.id) loadDiscussions(local.id);
+  });
+} else {
+  onUserChanged((user)=>{
+    if(!user){ location.replace("login.html"); return; }
+    loadDiscussions(user.uid);
+  });
+}
+
 searchInput.addEventListener("input",render);
 document.querySelectorAll(".filter").forEach(b=>{ b.addEventListener("click",()=>{ document.querySelectorAll(".filter").forEach(x=>x.classList.remove("active")); b.classList.add("active"); filter=b.dataset.filter; render(); }); });
 </script>
