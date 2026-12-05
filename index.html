@@ -95,6 +95,7 @@ footer strong { color:var(--accent2); }
 
 <script>
 (function(){
+  // THEME
   const root=document.documentElement, button=document.getElementById("themeBtn"), icon=document.getElementById("themeIcon"), label=document.getElementById("themeLabel");
   const themes=[{id:"dark",icon:"🌙",label:"Mode bleu nuit"},{id:"white",icon:"☀️",label:"Mode blanc"},{id:"black",icon:"⚫",label:"Mode noir"}];
   let current="dark";
@@ -102,61 +103,40 @@ footer strong { color:var(--accent2); }
   function applyTheme(){ root.setAttribute("data-theme",current==="dark"?"":current); const sel=themes.find(t=>t.id===current); icon.textContent=sel.icon; label.textContent=sel.label; document.querySelector('meta[name="theme-color"]').content=current==="white"?"#f2f5ff":current==="black"?"#000000":"#050a1a"; try{localStorage.setItem("genesix_theme",current);}catch(e){} }
   button.addEventListener("click",()=>{ const i=themes.findIndex(t=>t.id===current); current=themes[(i+1)%themes.length].id; applyTheme(); });
   applyTheme();
-})();
-</script>
 
-<script type="module">
-import { getLocalUser, isLoggedIn, onUserChanged } from "./api/auth.js";
+  // ✅ BOUTON CONTINUER INTELLIGENT
+  const continueBtn=document.getElementById("continueBtn");
+  const continueText=document.getElementById("continueText");
+  const statusEl=document.getElementById("genesix-status");
 
-const continueBtn = document.getElementById("continueBtn");
-const continueText = document.getElementById("continueText");
-const statusEl = document.getElementById("genesix-status");
+  // Vérifie si déjà connecté
+  function isLoggedIn(){
+    try{
+      const u=localStorage.getItem("GENESIX_USER_V1");
+      if(u && JSON.parse(u).name) return true;
+    }catch(e){}
+    return false;
+  }
 
-let firebaseUser = null;
-let firebaseChecked = false;
-
-function updateUI(){
-  const local = getLocalUser();
-  const logged = (isLoggedIn() && local?.name) || firebaseUser;
-  if(logged){
-    const name = local?.name || firebaseUser?.displayName || (firebaseUser?.email ? firebaseUser.email.split("@")[0] : "");
-    statusEl.textContent = "👋 Bon retour " + name + " - Clique Continuer pour aller à tes discussions";
-    continueText.textContent = "Aller à mes discussions";
+  if(isLoggedIn()){
+    const u=JSON.parse(localStorage.getItem("GENESIX_USER_V1"));
+    statusEl.textContent="👋 Bon retour "+u.name+" - Clique Continuer pour aller à tes discussions";
+    continueText.textContent="Aller à mes discussions";
   } else {
-    statusEl.textContent = "👉 Clique Continuer pour te connecter ou créer un compte";
-    continueText.textContent = "Continuer";
-  }
-}
-
-updateUI();
-onUserChanged((user)=>{
-  firebaseUser = user;
-  firebaseChecked = true;
-  updateUI();
-});
-
-continueBtn.addEventListener("click", ()=>{
-  continueText.textContent = "Chargement...";
-  const local = getLocalUser();
-
-  // ✅ CONNECTÉ (local OU Firebase) -> DISCUSSIONS
-  if((local && local.id) || firebaseUser){
-    window.location.href = "discussions.html";
-    return;
+    statusEl.textContent="👉 Clique Continuer pour te connecter ou créer un compte";
   }
 
-  // Si Firebase pas encore vérifié, on attend un peu
-  if(!firebaseChecked){
-    setTimeout(()=>{
-      if(firebaseUser) window.location.href = "discussions.html";
-      else window.location.href = "login.html";
-    }, 600);
-    return;
-  }
-
-  // ❌ PAS CONNECTÉ -> LOGIN
-  window.location.href = "login.html";
-});
+  continueBtn.addEventListener("click", function(){
+    continueText.textContent="Chargement...";
+    // ✅ SI DÉJÀ CONNECTÉ -> DISCUSSIONS DIRECT
+    // ✅ SINON -> LOGIN
+    if(isLoggedIn()){
+      window.location.href="discussions.html";
+    } else {
+      window.location.href="login.html";
+    }
+  });
+})();
 </script>
 </body>
 </html>
