@@ -54,7 +54,6 @@ a{color:var(--accent2);text-decoration:none}
 footer{text-align:center;padding:20px;color:var(--muted);font-size:11px;border-top:1px solid var(--line);}
 footer strong{color:var(--accent2)}
 @media(max-width:450px){header{padding:16px}.login-card{padding:25px 20px}h1{font-size:26px}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -68,8 +67,8 @@ footer strong{color:var(--accent2)}
 <p class="subtitle">Connectez-vous à votre compte GENESIX et retrouvez vos conversations.</p>
 <div class="message" id="message"></div>
 <form id="loginForm">
-<div class="field"><label for="email">Adresse e-mail</label><div class="input-wrap"><input id="email" type="email" placeholder="exemple@email.com" autocomplete="email" required><span class="symbol">✉</span></div></div>
-<div class="field"><label for="password">Mot de passe</label><div class="input-wrap"><input id="password" type="password" placeholder="Votre mot de passe" autocomplete="current-password" required minlength="6"><button type="button" class="password-toggle" id="togglePassword">◉</button></div></div>
+<div class="field"><label for="email">Adresse e-mail</label><div class="input-wrap"><input id="email" type="email" placeholder="exemple@email.com" autocomplete="off" required><span class="symbol">✉</span></div></div>
+<div class="field"><label for="password">Mot de passe</label><div class="input-wrap"><input id="password" type="password" placeholder="Votre mot de passe" autocomplete="off" required minlength="6"><button type="button" class="password-toggle" id="togglePassword">◉</button></div></div>
 <div class="options"><label class="remember"><input type="checkbox" id="remember" checked>Se souvenir de moi</label><a href="forgot-password.html">Mot de passe oublié ?</a></div>
 <button class="submit" type="submit" id="submitBtn">Se connecter ➜</button>
 </form>
@@ -90,8 +89,22 @@ const password=document.getElementById("password");
 document.getElementById("togglePassword").addEventListener("click",()=>{password.type=password.type==="password"?"text":"password";});
 </script>
 <script type="module">
-// ✅ NOUVEAU : on utilise api/auth.js - PLUS de config Firebase ici
-import { login, friendlyError, getLocalUser, onUserChanged } from "./api/auth.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, setPersistence, browserLocalPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyC27jn9ieCDcncnhC0FTrhVpgcppGeVDPY",
+  authDomain: "genesix-81b12.firebaseapp.com",
+  projectId: "genesix-81b12",
+  storageBucket: "genesix-81b12.firebasestorage.app",
+  messagingSenderId: "510952368030",
+  appId: "1:510952368030:web:f4eafb07b6504008a4588f",
+  measurementId: "G-9WG19JG7RC"
+};
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
 
 const form = document.getElementById("loginForm");
 const message = document.getElementById("message");
@@ -99,19 +112,21 @@ const submitBtn = document.getElementById("submitBtn");
 const emailInput = document.getElementById("email");
 const passInput = document.getElementById("password");
 
-function showMsg(type, text){ message.className = "message " + type; message.textContent = text; }
-
-// Si déjà connecté, on pré-remplit l'email
-const local = getLocalUser();
-if(local?.email && !emailInput.value) emailInput.value = local.email;
-onUserChanged((user)=>{
-  if(user && !sessionStorage.getItem("genesix_just_logged_out")){
-    if(user.email && !emailInput.value) emailInput.value = user.email;
-  }
-});
+function showMsg(type, text){ message.className = "message " + type; message.textContent = text; message.style.display="block"; }
+function friendlyError(err){
+  const code = err.code || "";
+  console.log("ERREUR LOGIN:", code, err.message);
+  if(code.includes("user-not-found")) return "Aucun compte avec cet email. Vérifie l'orthographe : gmeil.com ≠ gmail.com. Ou crée un compte.";
+  if(code.includes("wrong-password") || code.includes("invalid-credential")) return "Email ou mot de passe incorrect. C'est l'email exact de l'inscription ? Vérifie gmeil / gmail.";
+  if(code.includes("invalid-email")) return "Email invalide. Vérifie ton email.";
+  if(code.includes("too-many-requests")) return "Trop de tentatives. Attends 1 minute puis réessaie.";
+  if(code.includes("network")) return "Pas de connexion internet. Vérifie ta connexion.";
+  return "Erreur : " + err.message + " (" + code + ")";
+}
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
+  e.stopPropagation();
   message.className = "message"; message.textContent = "";
   const email = emailInput.value.trim();
   const pass = passInput.value;
@@ -119,8 +134,16 @@ form.addEventListener("submit", async (e) => {
   if(!email || !pass){ showMsg("error", "Veuillez remplir tous les champs."); return; }
   submitBtn.disabled = true; submitBtn.textContent = "Connexion en cours...";
   try{
-    await login(email, pass, remember);
-    showMsg("success", "✅ Bienvenue sur GENESIX ! Redirection...");
+    await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
+    const cred = await signInWithEmailAndPassword(auth, email, pass);
+    const uid = cred.user.uid;
+    try{
+      const userRef = doc(db, "users", uid);
+      const snap = await getDoc(userRef);
+      if(snap.exists()){ await updateDoc(userRef, { online: true, lastSeen: serverTimestamp(), lastLogin: serverTimestamp() }); }
+      localStorage.setItem("GENESIX_USER_V1", JSON.stringify({ id: uid, name: snap.exists() ? snap.data().name : email.split("@")[0], email: email, phone: snap.exists() ? snap.data().phone || "" : "" }));
+    }catch(err){ console.log("Firestore update:", err); }
+    showMsg("success", "✅ Bienvenue ! Redirection...");
     sessionStorage.removeItem("genesix_just_logged_out");
     setTimeout(() => { location.href = "discussions.html"; }, 800);
   }catch(err){
